@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: sis4
+data:
+  HTTP_ADDR: ":8080"
+  POSTGRES_DSN: "postgres://images:images@postgres.sis4.svc.cluster.local:5432/images?sslmode=disable"
+  PG_MAX_CONNS: "15"
+  PG_MIN_CONNS: "2"
+  PG_TIMEOUT_MS: "500"
+  REDIS_ADDR: "redis.sis4.svc.cluster.local:6379"
+  CACHE_ENABLED: "true"
+  CACHE_TTL_SEC: "60"
+  CACHE_TTL_JITTER_SEC: "10"
+  CACHE_NEG_TTL_SEC: "10"
+  REDIS_TIMEOUT_MS: "100"
+  KAFKA_BROKERS: "kafka.sis4.svc.cluster.local:9092"
+  KAFKA_TOPIC: "image.events"
+  KAFKA_DLQ_TOPIC: "image.events.dlq"
+  KAFKA_GROUP: "image-processors"
+  KAFKA_TIMEOUT_MS: "300"
+  CB_REDIS_FAILS: "5"
+  CB_DB_FAILS: "10"
+  CB_OPEN_MS: "5000"
+  RATE_LIMIT_RPS: "0"
+  RATE_LIMIT_BURST: "0"
+  READ_BULKHEAD: "200"
+  WRITE_BULKHEAD: "50"
+  BULKHEAD_WAIT_MS: "20"
+  SYNC_WORK_MS: "25"
+  WORKER_PROCESS_MS: "25"
+  WORKER_MAX_RETRIES: "3"
+  WORKER_CONCURRENCY: "16"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: sis4
+data:
+  01_schema.sql: |
+    CREATE TABLE IF NOT EXISTS images (
+        id              text        NOT NULL,
+        owner_id        text        NOT NULL,
+        bucket          text        NOT NULL,
+        object_key      text        NOT NULL,
+        content_type    text        NOT NULL,
+        size_bytes      bigint      NOT NULL,
+        width           integer     NOT NULL DEFAULT 0,
+        height          integer     NOT NULL DEFAULT 0,
+        checksum        text        NOT NULL DEFAULT '',
+        status          smallint    NOT NULL,
+        created_at_ms   bigint      NOT NULL,
+        processed_at_ms bigint      NOT NULL DEFAULT 0,
+        CONSTRAINT images_pkey PRIMARY KEY (id)
+    );
+
+    CREATE INDEX IF NOT EXISTS images_owner_id_idx
+        ON images (owner_id, id DESC)
+        WHERE status <> 3;
+
+    CREATE TABLE IF NOT EXISTS idempotency_keys (
+        idempotency_key text   NOT NULL,
+        image_id        text   NOT NULL,
+        created_at_ms   bigint NOT NULL,
+        CONSTRAINT idempotency_keys_pkey PRIMARY KEY (idempotency_key)
+    );

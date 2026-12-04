@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-worker
+  namespace: sis4
+  labels:
+    app: image-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: image-worker
+  template:
+    metadata:
+      labels:
+        app: image-worker
+    spec:
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: image-worker
+          image: sis4-image-service:latest
+          imagePullPolicy: Never
+          command: ["/usr/local/bin/image-worker"]
+          ports:
+            - containerPort: 8081
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: image-worker
+  namespace: sis4
+spec:
+  type: ClusterIP
+  selector:
+    app: image-worker
+  ports:
+    - name: metrics
+      port: 8081
+      targetPort: 8081

@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: image-loadtest
+  namespace: sis4
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: image-loadtest
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadtest
+          image: sis4-image-service:latest
+          imagePullPolicy: Never
+          command:
+            - /usr/local/bin/loadtest
+            - -url=http://image-api.sis4.svc.cluster.local:8080
+            - -mode=mix
+            - -duration=150s
+            - -warmup=5s
+            - -concurrency=48
+            - -report-every=10s
+            - -recycle-conns=3s
+            - -label=hpa-mix-loadtest
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "256Mi"
